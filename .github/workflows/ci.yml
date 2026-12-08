@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: api · Java 构建 + 单测
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Maven verify
+        working-directory: api
+        run: mvn -B -ntp verify
+
+  web:
+    name: web · 前端构建（存在才跑）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build if initialized
+        run: |
+          if [ -f web/package.json ]; then
+            npm --prefix web ci
+            npm --prefix web run build --if-present
+          else
+            echo "web/ 尚未初始化，跳过（W10 前会补上）"
+          fi
+
+  python:
+    name: scripts · Python 语法检查（存在才跑）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compile check
+        run: |
+          if [ -d scripts ]; then
+            python -m compileall -q scripts && echo "scripts/ 语法 OK"
+          else
+            echo "scripts/ 不存在，跳过"
+          fi

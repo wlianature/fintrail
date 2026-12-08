@@ -1,0 +1,48 @@
+# --- 环境变量：绝不提交真实 key ---
+.env
+.env.*
+!.env.example
+
+# --- 数据：绝不提交原始数据（许可证不允许再分发，见 docs/decisions/0001）---
+data/**
+!data/README.md
+
+# --- Java ---
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+
+# --- Node ---
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# --- OS ---
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# --- 运行时产物 ---
+*.log
+logs/
+volumes/
+milvus_data/
+mongo_data/
+redis_data/

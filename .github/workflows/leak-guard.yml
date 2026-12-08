@@ -1,0 +1,62 @@
+name: leak-guard
+
+# 公开仓库的第一道闸门：密钥扫描 + 禁用词扫描。
+# 禁用词表不写在仓库里，存放在 Actions Secret：PRIVATE_DENYLIST（逗号分隔）。
+# 注意：本 job 在 push 与 PR 都跑；pr 来自 fork 时 secret 为空，会跳过并告警。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  secrets:
+    name: 密钥扫描（gitleaks）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  denylist:
+    name: 禁用词扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 扫描
+        env:
+          PRIVATE_DENYLIST: ${{ secrets.PRIVATE_DENYLIST }}
+        run: |
+          set -u
+          if [ -z "${PRIVATE_DENYLIST:-}" ]; then
+            echo "::warning::PRIVATE_DENYLIST 未配置，跳过禁用词扫描。请到 Settings → Secrets 配置。"
+            exit 0
+          fi
+
+          hits=0
+          while IFS= read -r term; do
+            term="$(printf '%s' "$term" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+            [ -z "$term" ] && continue
+            if grep -rIl -F \
+                 --exclude-dir=.git \
+                 --exclude-dir=node_modules \
+                 --exclude-dir=target \
+                 --exclude-dir=dist \
+                 --exclude-dir=.venv \
+                 "$term" . ; then
+              echo "::error::命中禁用词：$term"
+              hits=1
+            fi
+          done <<< "$(printf '%s' "$PRIVATE_DENYLIST" | tr ',' '\n')"
+
+          if [ "$hits" -ne 0 ]; then
+            echo "::error::仓库中出现不应公开的内容，请移除后重试。"
+            exit 1
+          fi
+          echo "禁用词扫描通过"

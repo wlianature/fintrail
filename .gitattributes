@@ -1,0 +1,6 @@
+# 统一换行符，避免 Windows/Linux 协作出噪音 diff
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
