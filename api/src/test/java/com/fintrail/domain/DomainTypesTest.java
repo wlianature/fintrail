@@ -32,17 +32,44 @@ class DomainTypesTest {
 
     @Test
     void buildsStableEvidenceId() {
-        EvidenceLocator locator = new EvidenceLocator("ab12cd34ef567890", 2, 87, "T3", "12-13");
+        DocumentRef document = new DocumentRef("600519-annual-2024", "ab12cd34ef567890", LocalDate.of(2025, 4, 20));
+        EvidenceLocator locator = new EvidenceLocator(document, 87, "T3", "12-13");
 
-        assertThat(locator.toId()).isEqualTo("doc:ab12cd34#v2#p87#tT3#r12-13");
+        assertThat(locator.toId()).isEqualTo("doc:600519-annual-2024@ab12cd34#p87#tT3#r12-13");
     }
 
     @Test
-    void rejectsInvalidLocator() {
-        assertThatThrownBy(() -> new EvidenceLocator("ab12cd34", 0, 1, "T3", "1"))
+    void rejectsInvalidDocumentRef() {
+        assertThatThrownBy(() -> new DocumentRef("  ", "ab12cd34", LocalDate.of(2025, 4, 20)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EvidenceLocator("ab12cd34", 1, 0, "T3", "1"))
+        assertThatThrownBy(() -> new DocumentRef("600519-annual-2024", "ab12cd34", null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void rejectsInvalidLocatorPage() {
+        DocumentRef document = new DocumentRef("600519-annual-2024", "ab12cd34", LocalDate.of(2025, 4, 20));
+
+        assertThatThrownBy(() -> new EvidenceLocator(document, 0, "T3", "1"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void keepsSameReportDifferentVersionsApart() {
+        DocumentRef original = new DocumentRef("600519-annual-2024", "aaaa1111", LocalDate.of(2025, 4, 20));
+        DocumentRef corrected = new DocumentRef("600519-annual-2024", "bbbb2222", LocalDate.of(2025, 6, 10));
+
+        assertThat(original.documentId()).isEqualTo(corrected.documentId());
+        assertThat(original.docHash()).isNotEqualTo(corrected.docHash());
+        assertThat(original).isNotEqualTo(corrected);
+    }
+
+    @Test
+    void hidesDocumentsDisclosedAfterAnalysisDate() {
+        DocumentRef document = new DocumentRef("600519-annual-2024", "ab12cd34", LocalDate.of(2024, 8, 15));
+
+        assertThat(document.isVisibleAt(LocalDate.of(2024, 8, 15))).isTrue();
+        assertThat(document.isVisibleAt(LocalDate.of(2024, 8, 14))).isFalse();
     }
 
     @Test

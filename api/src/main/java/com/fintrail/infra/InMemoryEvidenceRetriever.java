@@ -1,12 +1,14 @@
 package com.fintrail.infra;
 
 import com.fintrail.domain.AmountUnit;
+import com.fintrail.domain.DocumentRef;
 import com.fintrail.domain.EvidenceLocator;
 import com.fintrail.domain.ReportedFigure;
 import com.fintrail.domain.ResearchTask;
 import com.fintrail.domain.Scope;
 import com.fintrail.engine.EvidenceRetriever;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -25,7 +27,8 @@ public class InMemoryEvidenceRetriever implements EvidenceRetriever {
             return List.of();
         }
 
-        EvidenceLocator source = new EvidenceLocator("ab12cd34ef567890", 2, 87, "T3", "12-13");
+        DocumentRef document = new DocumentRef("TEST01-annual-2024", "ab12cd34ef567890", LocalDate.of(2025, 4, 20));
+        EvidenceLocator source = new EvidenceLocator(document, 87, "T3", "12-13");
 
         return List.of(
                 figure(task, "F1", "营业收入", "1000.00", source),

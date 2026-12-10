@@ -1,14 +1,15 @@
 package com.fintrail.engine;
 
+import com.fintrail.domain.DocumentRef;
 import com.fintrail.domain.ReportedFigure;
 import com.fintrail.domain.SourceLedger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * 把召回结果整理成台账：哪些必需指标拿到了，哪些没拿到，涉及哪几个文档版本。
@@ -44,11 +45,11 @@ public final class LedgerBuilder {
             }
         });
 
-        Set<Integer> docVersions = new TreeSet<>();
+        Set<DocumentRef> documents = new LinkedHashSet<>();
         for (ReportedFigure figure : figures) {
-            docVersions.add(figure.source().docVersion());
+            documents.add(figure.source().document());
         }
 
-        return new SourceLedger(figures, coverage, gaps, docVersions);
+        return new SourceLedger(figures, coverage, gaps, documents);
     }
 }

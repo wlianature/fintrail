@@ -28,7 +28,8 @@ class PipelineContractTest {
 
     @Test
     void marksMissingMetricsAsGaps() {
-        List<ReportedFigure> figures = retriever.retrieve(task("TEST01"));
+        ResearchTask task = task("TEST01");
+        List<ReportedFigure> figures = retriever.retrieve(task);
 
         SourceLedger ledger = LedgerBuilder.build(figures, List.of("营业收入", "归母净利润", "毛利率"));
 
@@ -36,7 +37,12 @@ class PipelineContractTest {
         assertThat(ledger.coverage()).containsEntry("营业收入", SourceLedger.Coverage.HIT);
         assertThat(ledger.coverage()).containsEntry("毛利率", SourceLedger.Coverage.MISS);
         assertThat(ledger.gaps()).containsExactly("毛利率");
-        assertThat(ledger.docVersions()).containsExactly(2);
+        assertThat(ledger.documents()).hasSize(1);
+        assertThat(ledger.documents()).allSatisfy(document -> {
+            assertThat(document.documentId()).isEqualTo("TEST01-annual-2024");
+            assertThat(document.isVisibleAt(task.asOfDate())).isTrue();
+        });
+        assertThat(ledger.allDisclosedBy(task.asOfDate())).isTrue();
         assertThat(ledger.hasGaps()).isTrue();
     }
 
