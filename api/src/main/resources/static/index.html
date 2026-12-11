@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>FinTrail</title>
+<style>
+  :root { --line: #e5e7eb; --muted: #6b7280; --ink: #111827; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 24px; background: #f9fafb; color: var(--ink);
+    font: 15px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 24px; }
+  form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input {
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; background: #fff;
+  }
+  input[name=symbol] { width: 120px; }
+  input[name=question] { width: 380px; }
+  button {
+    padding: 9px 18px; border: 0; border-radius: 6px; background: var(--ink); color: #fff;
+    font: inherit; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+  #out:empty { display: none; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .verdict { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; }
+  .verdict.degraded { background: #fffbeb; color: #b45309; }
+  .verdict.insufficient { background: #fef2f2; color: #b91c1c; }
+  .meta { color: var(--muted); font-size: 13px; }
+  ul.claims { list-style: none; padding: 0; margin: 0; }
+  ul.claims li { padding: 10px 0; border-top: 1px solid var(--line); }
+  ul.claims li:first-child { border-top: 0; }
+  .cite {
+    display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 4px;
+    background: #eef2ff; color: #3730a3; font-size: 12px; cursor: help;
+  }
+  .empty { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 0; border-top: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: normal; }
+  td.num { text-align: right; width: 80px; color: var(--muted); }
+  .err { color: #b91c1c; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FinTrail</h1>
+  <div class="sub">输入股票代码和分析日期，得到每个数字都带出处的结论。</div>
+
+  <form id="f">
+    <div><label>股票代码</label><input name="symbol" value="TEST01" required></div>
+    <div><label>分析日期</label><input name="asOfDate" type="date" value="2025-04-30" required></div>
+    <div><label>问题</label><input name="question" value="2024 年营收和归母净利润" required></div>
+    <button id="go">分析</button>
+  </form>
+  <div class="hint">
+    目前背后是假实现：只有 TEST01 有数据，数字是测试夹具。
+    试试把问题改成"这家公司怎么样"，会看到拒答的形态。
+  </div>
+
+  <div id="out"></div>
+</main>
+
+<script>
+const out = document.getElementById('out');
+const go = document.getElementById('go');
+
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = Object.fromEntries(fd.entries());
+
+  go.disabled = true;
+  out.innerHTML = '<div class="card"><span class="empty">分析中…</span></div>';
+  try {
+    const res = await fetch('/api/analysis', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    render(await res.json());
+  } catch (err) {
+    out.innerHTML = '<div class="card err">请求失败：' + err.message + '</div>';
+  } finally {
+    go.disabled = false;
+  }
+});
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function render(r) {
+  const cls = r.verdict.toLowerCase();
+  const claims = r.claims.length
+    ? '<ul class="claims">' + r.claims.map(c =>
+        '<li>' + esc(c.text) +
+        c.evidenceIds.map((id, i) => '<span class="cite" title="' + esc(id) + '">[' + (i + 1) + ']</span>').join('') +
+        '</li>').join('') + '</ul>'
+    : '<div class="empty">没有生成任何结论。</div>';
+
+  const gaps = r.gaps.length
+    ? '<div class="card"><div class="row"><span class="meta">缺口</span></div><ul class="claims">' +
+      r.gaps.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul></div>'
+    : '';
+
+  const trace = '<div class="card"><div class="row"><span class="meta">执行过程</span></div>' +
+    '<table><tr><th>阶段</th><th>说明</th><th class="num">耗时</th></tr>' +
+    r.trace.map(t => '<tr><td>' + esc(t.stage) + '</td><td>' + esc(t.detail) +
+      '</td><td class="num">' + t.millis + ' ms</td></tr>').join('') +
+    '<tr><td colspan="2"><strong>合计</strong></td><td class="num">' + r.totalMillis + ' ms</td></tr>' +
+    '</table></div>';
+
+  out.innerHTML =
+    '<div class="card">' +
+      '<div class="row">' +
+        '<span class="verdict ' + cls + '">' + esc(r.verdict) + '</span>' +
+        '<span class="meta">' + esc(r.symbol) + ' · 截至 ' + esc(r.asOfDate) +
+        ' · 查了 ' + esc(r.plannedMetrics.join('、') || '无') + '</span>' +
+      '</div>' + claims +
+    '</div>' + gaps + trace;
+}
+</script>
+</body>
+</html>
